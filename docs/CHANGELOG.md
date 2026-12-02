@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- SOGo logout: replace `fetch()` POST in `custom-sogo.js` `mc_logout()` with a form submit so Mailcow can complete the browser redirect chain through Keycloak `end_session` (fetch cannot follow that cross-origin flow).
 - autoagents: stop committing noop `VERSION` / 001 reviewer stamp every loop cycle; bump VERSION only when a new FEAT is created; stamp-only dirty trees are skipped (VERSION restored to HEAD).
 
 ### Changed

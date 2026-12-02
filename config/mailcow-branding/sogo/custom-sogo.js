@@ -117,15 +117,19 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 function mc_logout() {
-  fetch('/', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: 'logout=1'
-  }).then(function () {
-    window.location.href = '/';
-  });
+  // KM0: navigate the browser through Mailcow logout → Keycloak end_session.
+  // fetch() cannot drive that cross-origin redirect chain (CORS / SPA stays open).
+  var form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '/';
+  form.style.display = 'none';
+  var input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'logout';
+  input.value = '1';
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
 }
 
 CKEDITOR.addCss('body {font-size: 16px !important; font-family: "IBM Plex Sans", system-ui, sans-serif !important}');
