@@ -58,13 +58,23 @@ install -m 0644 "$BRAND_SRC/assets/favicon.ico"    "$MAILCOW_ROOT/data/conf/sogo
 install -m 0644 "$BRAND_SRC/sogo/custom-theme.js"  "$MAILCOW_ROOT/data/conf/sogo/custom-theme.js"
 install -m 0644 "$BRAND_SRC/sogo/custom-sogo.js"   "$MAILCOW_ROOT/data/conf/sogo/custom-sogo.js"
 
-# Sanity: never ship a pack without contrast + SSO redirect
+# Nginx serves SOGo WebServerResources from sogo-web volume (not only the bind mount).
+SOGO_WEB_JS="$(docker volume inspect mailcowdockerized_sogo-web-vol-1 -f '{{.Mountpoint}}')/WebServerResources/js"
+if [[ -d "$SOGO_WEB_JS" ]]; then
+  install -m 0644 "$BRAND_SRC/sogo/custom-sogo.js"  "$SOGO_WEB_JS/custom-sogo.js"
+  install -m 0644 "$BRAND_SRC/sogo/custom-theme.js" "$SOGO_WEB_JS/theme.js"
+  echo "    synced custom-sogo.js + theme.js into sogo-web volume"
+fi
+
+# Sanity: never ship a pack without contrast + SSO redirect + logout navigation
 grep -q 'km0-sogo-contrast' "$MAILCOW_ROOT/data/conf/sogo/custom-sogo.js" \
   || die "custom-sogo.js missing km0-sogo-contrast block"
 grep -q 'material-icons' "$MAILCOW_ROOT/data/conf/sogo/custom-sogo.js" \
   || die "custom-sogo.js missing material-icons contrast rules"
 grep -q "location.href = '/user'" "$MAILCOW_ROOT/data/conf/sogo/custom-sogo.js" \
   || die "custom-sogo.js missing SSO login redirect"
+grep -q 'form.submit()' "$MAILCOW_ROOT/data/conf/sogo/custom-sogo.js" \
+  || die "custom-sogo.js missing form-based mc_logout"
 
 echo "==> Setting Mailcow UI texts + theme in Redis (volume — survives update)"
 redis SET TITLE_NAME "KM0 Mail"

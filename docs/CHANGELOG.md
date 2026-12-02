@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- Mailcow branding re-apply: `scripts/apply-mailcow-branding.sh` also installs `custom-sogo.js` / `theme.js` into the `sogo-web` Docker volume (`WebServerResources/js`) that nginx serves, and asserts form-based `mc_logout` is present (`docs/mailcow-branding.md`).
 - SOGo logout: replace `fetch()` POST in `custom-sogo.js` `mc_logout()` with a form submit so Mailcow can complete the browser redirect chain through Keycloak `end_session` (fetch cannot follow that cross-origin flow).
 - autoagents: stop committing noop `VERSION` / 001 reviewer stamp every loop cycle; bump VERSION only when a new FEAT is created; stamp-only dirty trees are skipped (VERSION restored to HEAD).
 
