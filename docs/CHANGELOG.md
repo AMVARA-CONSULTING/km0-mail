@@ -1,3 +1,7 @@
+## 2026-12-03
+
+- IdP BYOD provision: `scripts/km0-mailcow-idp-provision.py` creates Mailcow domain+mailbox (idempotent), wires Keycloak `mailcow_password` + `km0MailUser`, sets `authsource=keycloak`. Docs: `docs/mailcow-idp-provision.md`. Validated with `info@mail.econsultants.es` (SSO → SOGo).
+
 ## 2026-11-18
 
 - Mailcow login dark contrast: harden `theme/dark.css` + `0081-custom-mailcow.css` (`html:has(#dark-mode-theme)` safety net) so login card, FIDO2, `.text-secondary`, and helper links stay readable in dark mode (`docs/mailcow-branding.md`).
