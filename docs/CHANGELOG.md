@@ -1,6 +1,6 @@
 ## 2026-12-03
 
-- IdP BYOD provision: `scripts/km0-mailcow-idp-provision.py` creates Mailcow domain+mailbox (idempotent), wires Keycloak `mailcow_password` + `km0MailUser`, sets `authsource=keycloak`. Docs: `docs/mailcow-idp-provision.md`. Validated with `info@mail.econsultants.es` (SSO → SOGo).
+- IdP BYOD provision: `scripts/km0-mailcow-idp-provision.py` creates Mailcow domain+mailbox (idempotent), wires Keycloak `mailcow_password` + `km0MailUser`, sets `authsource=keycloak`. Docs: `docs/mailcow-idp-provision.md` (go-live example for `mail.econsultants.es` / `info@mail.econsultants.es`: DNS on CDMON, SSO + inbound confirmed; Redmine #8480).
 
 ## 2026-11-18
 
@@ -24,6 +24,10 @@
 # Changelog
 
 ## [Unreleased]
+
+### Added
+
+- Docs: IdP provision go-live example for `mail.econsultants.es` / `info@mail.econsultants.es` (CDMON DNS, SSO + inbound confirmed; Redmine #8480) in `docs/mailcow-idp-provision.md`.
 
 ### Fixed
 

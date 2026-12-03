@@ -56,6 +56,14 @@ Re-run is safe: existing domain/mailbox/user are updated (hash re-wired, role en
 
 Keycloak alone is **not** enough when `login_provisioning=0`: Mailcow must already have the domain and mailbox.
 
+## Go-live example (2026-12-03)
+
+- Domain: `mail.econsultants.es` (parent `econsultants.es` stays on Microsoft 365).
+- Mailbox: `info@mail.econsultants.es` (Keycloak SSO).
+- DNS on CDMON AMVARA (`cdmon-2`): A/MX/SPF/DKIM/DMARC on host `mail` / `*.mail` only.
+- Confirmed: SSO, external inbound to KM0, apex Microsoft inbound unchanged; customer notified.
+- Redmine: #8480 · wiki `KM0_Mailcow`.
+
 ## Related
 
 - Wiki: Redmine `KM0_Mailcow` (amvara-general)
