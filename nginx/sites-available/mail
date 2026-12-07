@@ -1,5 +1,6 @@
 # KM0 Mail — Mailcow (fixed SOGo proxy 2026-11-18)
 # HAProxy → 127.0.0.1:8443 → Mailcow nginx 127.0.0.1:8880
+# Social crawlers: static OG preview (Mailcow OIDC 302 has no card meta).
 
 server {
     listen 127.0.0.1:8088;
@@ -28,6 +29,23 @@ server {
 
     client_max_body_size 0;
 
+    # Open Graph image + tiny brand assets for link previews
+    location /brand/ {
+        alias /var/www/km0-mail/brand/;
+        expires 7d;
+        access_log off;
+        add_header Cache-Control "public, max-age=604800";
+    }
+
+    # Crawler-only HTML with OG/Twitter tags ($km0_social_crawler from conf.d/opencloud-map.conf)
+    location = /social-preview.html {
+        root /var/www/km0-mail;
+        default_type text/html;
+        charset utf-8;
+        add_header Cache-Control "public, max-age=300";
+        add_header X-Robots-Tag "noindex" always;
+    }
+
     location /Microsoft-Server-ActiveSync {
         proxy_pass http://127.0.0.1:8880/Microsoft-Server-ActiveSync;
         proxy_set_header Host $http_host;
@@ -43,6 +61,11 @@ server {
     }
 
     location / {
+        # Social / messenger crawlers must not follow OIDC → Keycloak (no OG there).
+        if ($km0_social_crawler) {
+            rewrite ^ /social-preview.html last;
+        }
+
         proxy_pass http://127.0.0.1:8880/;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;

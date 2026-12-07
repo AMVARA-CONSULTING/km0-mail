@@ -39,3 +39,12 @@ Optional: add a Mailcow `pre_update_hook.sh` / post-update note that calls this 
 - Fork SOGo or Mailcow PHP core for cosmetics.
 - Change host nginx → `:8880` contract or ports.
 - Remove the SOGo → `/user` login redirect in `custom-sogo.js`.
+
+## Link preview (Open Graph)
+
+Host nginx short-circuits social crawlers (`Discordbot`, Slack, WhatsApp, …) to
+`/var/www/km0-mail/social-preview.html` with OG/Twitter tags and
+`/brand/og-preview.png` (same 1200×630 asset as km0-web). Humans still hit Mailcow → SSO as usual.
+
+Source: `nginx/html/social-preview.html` + `assets/og-preview.png`. Restored by `scripts/mailcow-post-update.sh`.
+

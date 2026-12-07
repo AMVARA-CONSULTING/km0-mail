@@ -9,6 +9,20 @@ MAILCOW_ROOT="${MAILCOW_ROOT:-/opt/mailcow-dockerized}"
 echo "==> KM0 mailcow post-update"
 "$REPO_ROOT/scripts/apply-mailcow-branding.sh"
 
+# Social link-preview (OG) assets for Discord/Slack/etc. crawlers
+WWW_MAIL="${WWW_MAIL:-/var/www/km0-mail}"
+mkdir -p "$WWW_MAIL/brand"
+if [[ -f "$REPO_ROOT/nginx/html/social-preview.html" ]]; then
+  echo "==> Installing social-preview.html → $WWW_MAIL/"
+  install -m 0644 "$REPO_ROOT/nginx/html/social-preview.html" "$WWW_MAIL/social-preview.html"
+fi
+if [[ -f "$REPO_ROOT/config/mailcow-branding/assets/og-preview.png" ]]; then
+  install -m 0644 "$REPO_ROOT/config/mailcow-branding/assets/og-preview.png" "$WWW_MAIL/brand/og-preview.png"
+fi
+if [[ -f "$REPO_ROOT/config/mailcow-branding/assets/logo.svg" ]]; then
+  install -m 0644 "$REPO_ROOT/config/mailcow-branding/assets/logo.svg" "$WWW_MAIL/brand/logo.svg"
+fi
+
 NGINX_SRC="$REPO_ROOT/nginx/sites-available/mail"
 if [[ -f "$NGINX_SRC" ]]; then
   echo "==> Installing host nginx vhost from repo → /etc/nginx/sites-available/mail"

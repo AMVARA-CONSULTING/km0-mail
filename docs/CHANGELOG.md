@@ -27,6 +27,7 @@
 
 ### Added
 
+- Host nginx social link preview: crawlers (Discord/Slack/WhatsApp/…) get `social-preview.html` with Open Graph/Twitter tags and `/brand/og-preview.png` instead of following Mailcow OIDC → Keycloak (no card meta). Assets in `nginx/html/` + `config/mailcow-branding/assets/`; restored by `scripts/mailcow-post-update.sh` (`config/mailcow-branding/README.md`).
 - IdP provision: optional `--password-file` syncs Mailcow mailbox hash + Keycloak SSO login password (existing mailboxes need this for browser SSO; `mailcow_password` attr alone covers IMAP/SMTP) in `scripts/km0-mailcow-idp-provision.py`.
 - Docs: IdP provision go-live example for `mail.econsultants.es` / `info@mail.econsultants.es` (CDMON DNS, SSO + inbound confirmed; Redmine #8480) in `docs/mailcow-idp-provision.md`.
 
