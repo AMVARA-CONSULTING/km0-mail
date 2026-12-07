@@ -70,3 +70,30 @@ Keycloak alone is **not** enough when `login_provisioning=0`: Mailcow must alrea
 - Ticket: #8480
 - Live Mailcow: `/opt/mailcow-dockerized`
 - SSO client: `km0-mail-web` (realm `km0digital` on amvara3)
+
+
+## Mailcow password vs Keycloak SSO password
+
+Browser login at `mail.km0digital.com` uses **Keycloak** (Authorization Code). IMAP/SMTP use the Keycloak user attribute `mailcow_password` (Mailcow `mailpassword_flow=1`).
+
+Always provision with this script (not raw `add/mailbox` alone):
+
+1. Mailcow mailbox + domain
+2. Keycloak user + `mailcow_password` hash + role `km0MailUser`
+3. `mailbox.authsource = keycloak`
+4. Keycloak SSO password (`--password-file`) so the SSO form accepts the same secret
+
+**Do not** create mailboxes only in Mailcow UI/API with `authsource=mailcow` when `force_sso=1` — users cannot sign in at Keycloak.
+
+`--password-file` briefly sets `authsource=mailcow` so Mailcow accepts the password hash update, then re-wires Keycloak.
+
+### Example (existing mailbox → IdP)
+
+```bash
+export KEYCLOAK_URL=https://sso.km0digital.com
+export KEYCLOAK_ADMIN=...
+export KEYCLOAK_ADMIN_PASSWORD=...
+printf '%s
+' 'SECRET' > /root/secrets/user.pass && chmod 600 /root/secrets/user.pass
+python3 scripts/km0-mailcow-idp-provision.py user@example.com --password-file /root/secrets/user.pass
+```
