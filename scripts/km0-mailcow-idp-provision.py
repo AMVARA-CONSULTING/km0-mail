@@ -8,6 +8,9 @@ Creates (idempotent):
   4. Keycloak attribute mailcow_password from mailbox hash
   5. Realm role km0MailUser
   6. mailbox.authsource = keycloak
+  7. Optional --password-file: set Mailcow password + Keycloak SSO password
+     (required for browser login at sso.km0digital.com; mailcow_password attr alone
+     covers IMAP/SMTP via mailpassword_flow)
 
 Does NOT configure public DNS (MX/DKIM). Operator must point DNS for inbound mail.
 
@@ -24,6 +27,8 @@ Usage:
   python3 km0-mailcow-idp-provision.py user@example.com
   python3 km0-mailcow-idp-provision.py user@example.com --dry-run
   python3 km0-mailcow-idp-provision.py user@example.com --quota 3072
+  python3 km0-mailcow-idp-provision.py user@example.com --password-file /root/secrets/user.pass
+    # password-file: sync Mailcow hash + Keycloak SSO password + mailcow_password attr
 """
 from __future__ import annotations
 
@@ -312,6 +317,80 @@ def wire_keycloak(email: str, dry: bool) -> dict:
     }
 
 
+
+def set_mailbox_password(email: str, plain: str, dry: bool) -> str:
+    """Update Mailcow mailbox password to plain (API)."""
+    if dry:
+        return "would_update"
+    code, res = mailcow_api(
+        "POST",
+        "/api/v1/edit/mailbox",
+        {
+            "items": [email],
+            "attr": {
+                "password": plain,
+                "password2": plain,
+                "force_pw_update": "0",
+            },
+        },
+    )
+    if code not in (200, 201):
+        raise SystemExit(f"edit/mailbox password failed {code}: {res}")
+    return "updated"
+
+
+def set_keycloak_password(email: str, plain: str, dry: bool) -> str:
+    """Set Keycloak login password (Authorization Code / SSO form)."""
+    base = os.environ.get("KEYCLOAK_URL", "").rstrip("/")
+    user = os.environ.get("KEYCLOAK_ADMIN", "")
+    pw = os.environ.get("KEYCLOAK_ADMIN_PASSWORD", "")
+    if not base or not user or not pw:
+        raise SystemExit(
+            "KEYCLOAK_URL / KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD required"
+        )
+    if dry:
+        return "would_set"
+    token = kc_token(base, user, pw)
+    code, users = kc_json(
+        base,
+        token,
+        "GET",
+        f"/admin/realms/{REALM}/users?email="
+        + urllib.parse.quote(email)
+        + "&exact=true",
+    )
+    if code != 200:
+        raise SystemExit(f"KC list users failed {code}: {users}")
+    users = [
+        u for u in (users or []) if (u.get("email") or "").lower() == email.lower()
+    ]
+    if len(users) != 1:
+        raise SystemExit(f"KC users for {email}: {len(users)}")
+    uid = users[0]["id"]
+    code, res = kc_json(
+        base,
+        token,
+        "PUT",
+        f"/admin/realms/{REALM}/users/{uid}/reset-password",
+        {"type": "password", "value": plain, "temporary": False},
+    )
+    if code not in (204, 200):
+        raise SystemExit(f"KC reset-password failed {code}: {res}")
+    return "set"
+
+
+def read_password_file(path: str) -> str:
+    raw = Path(path).read_text(encoding="utf-8").splitlines()[0].strip()
+    plain = raw
+    if plain.lower().startswith("pass="):
+        plain = plain.split("=", 1)[1].strip()
+    if len(plain) >= 2 and plain[0] == plain[-1] and plain[0] in "\"'":
+        plain = plain[1:-1]
+    if not plain:
+        raise SystemExit(f"empty password in {path}")
+    return plain
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("email")
@@ -319,7 +398,11 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument(
         "--password-file",
-        help="If a new mailbox password is generated, write it here (chmod 600). Never printed.",
+        help=(
+            "Plain password file (chmod 600). For new mailboxes: if omitted, a random "
+            "password is generated and optionally written here. For existing mailboxes: "
+            "required to sync Mailcow + Keycloak SSO password. Never printed."
+        ),
     )
     args = ap.parse_args()
     email = args.email.strip().lower()
@@ -327,23 +410,46 @@ def main() -> None:
         raise SystemExit("email must contain @")
     local, domain = email.split("@", 1)
 
+    plain_from_file = None
+    if args.password_file and Path(args.password_file).exists():
+        plain_from_file = read_password_file(args.password_file)
+
     print(f"email={email} domain={domain} dry_run={args.dry_run}")
     dstat = ensure_domain(domain, args.dry_run)
     print(f"domain: {dstat}")
     mstat, mpass = ensure_mailbox(email, local, domain, args.quota, args.dry_run)
     print(f"mailbox: {mstat}")
-    if mpass:
-        # Local mailbox password is only used to seed the hash for IdP (mailcow_password).
-        # Never print it (Discord / logs). Optional secure file for operator recovery.
-        if args.password_file and not args.dry_run:
+
+    # Prefer operator-supplied password; else newly generated mailbox password.
+    plain = plain_from_file or mpass
+    if plain_from_file and mstat in ("exists", "created"):
+        # Mailcow API password edits are ignored while authsource=keycloak. Flip to
+        # mailcow briefly so the local hash updates, then wire_keycloak restores IdP.
+        if not args.dry_run:
+            sql(
+                "UPDATE mailbox SET authsource='mailcow' WHERE username='"
+                + email
+                + "'"
+            )
+        print(f"mailbox_password: {set_mailbox_password(email, plain_from_file, args.dry_run)}")
+    elif mpass:
+        if args.password_file and not args.dry_run and plain_from_file is None:
             p = Path(args.password_file)
             p.write_text(mpass + "\n", encoding="utf-8")
             os.chmod(p, 0o600)
             print(f"mailbox_password_generated: written_to={p}")
         else:
             print("mailbox_password_generated: yes (not shown; hash wired to Keycloak)")
+    elif mstat == "exists" and not plain:
+        print(
+            "warn: existing mailbox without --password-file: "
+            "Keycloak SSO password not set (IMAP attr wire only)"
+        )
+
     kc = wire_keycloak(email, args.dry_run)
     print(f"keycloak: {json.dumps(kc)}")
+    if plain:
+        print(f"keycloak_sso_password: {set_keycloak_password(email, plain, args.dry_run)}")
     print("OK")
 
 
